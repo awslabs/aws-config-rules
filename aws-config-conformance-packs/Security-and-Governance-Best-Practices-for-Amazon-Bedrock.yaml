@@ -5,34 +5,48 @@
 # Description: This conformance pack provides AWS Managed rules for Bedrock AI workloads and supporting infrastructure.
 # 
 #
-# Total Rules: 76 
+# Total Rules: 106 
 #
 # Coverage:
-# - Bedrock AgentCore: 3 rules (gateway auth, runtime network, memory encryption)
+# - Bedrock AgentCore: 8 rules (gateway auth and encryption, runtime network, memory encryption and
+#   event expiry, code interpreter network mode, custom browser network mode and session recording)
+# - Bedrock Knowledge Bases: 1 rule (data source encryption with customer managed KMS key)
 # - OpenSearch Serverless: 1 rule (vector search for RAG)
 # - OpenSearch Domain: 10 rules (vector search for RAG)
-# - S3: 14 rules (training data & model storage)
+# - S3: 16 rules (training data & model storage)
 # - Secrets Manager: 5 rules (API keys & credentials)
-# - API Gateway: 10 rules (model endpoints)
-# - SNS/SQS: 3 rules (async model invocations)
+# - API Gateway: 13 rules (model endpoints)
+# - SNS/SQS: 6 rules (async model invocations)
 # - Step Functions: 1 rule (agent orchestration)
-# - Neptune: 9 rules (vector database for RAG)
-# - RDS: 20 rules (vector storage for RAG)
+# - Neptune: 10 rules (vector database for RAG)
+# - RDS: 35 rules (vector storage for RAG)
 #
 # IMPORTANT: Rules with Configurable Parameters
 # 1. api-gw-endpoint-type-check
 #    - ApiGwEndpointConfigurationTypes: "PRIVATE"
+#
+# 2. bedrock-agentcore-memory-event-expiry-duration
+#    - BedrockAgentCoreMemoryMinEventExpiryDuration: "7" (minimum days)
+#
+# SUGGESTED ADDITIONAL MANAGED RULES (not included; add if they apply to your environment.
+#   AWS Config allows at most 130 rules per conformance pack; this pack uses 106.
+#   Review https://docs.aws.amazon.com/config/latest/developerguide/managed-rules-by-aws-config.html for new rules.)
+# - CloudTrail and other account-wide logging rules belong in the Supporting Infrastructure pack.
+# - Tagging, description, and backup or resilience rules for these services are also available.
 ##################################################################################
 
 Parameters:
   ApiGwEndpointConfigurationTypes:
     Type: String
     Default: "PRIVATE"
+  BedrockAgentCoreMemoryMinEventExpiryDuration:
+    Type: String
+    Default: "7"
 
 Resources:
 
   # ============================================
-  # Bedrock AgentCore - Gateway, Runtime & Memory (3 rules)
+  # Bedrock AgentCore - Gateway, Runtime, Memory, Code Interpreter & Browser (8 rules)
   # ============================================
 
   BedrockAgentCoreGatewayAuthorizerEnabled:
@@ -58,6 +72,61 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: BEDROCK_AGENTCORE_MEMORY_ENCRYPTION_ENABLED
+
+  BedrockAgentCoreGatewayEncryptionEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrockagentcore-gateway-encryption-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCKAGENTCORE_GATEWAY_ENCRYPTION_ENABLED
+
+  BedrockAgentCoreMemoryEventExpiryDuration:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrock-agentcore-memory-event-expiry-duration
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCK_AGENTCORE_MEMORY_EVENT_EXPIRY_DURATION
+        InputParameters:
+          minEventExpiryDuration:
+            Ref: BedrockAgentCoreMemoryMinEventExpiryDuration
+
+  BedrockAgentCoreCodeInterpreterNetworkModeCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrockagentcore-codeinterpreter-networkmode-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCKAGENTCORE_CODEINTERPRETER_NETWORKMODE_CHECK
+
+  BedrockAgentCoreBrowserCustomNetworkModeNotPublic:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrockagentcore-browsercustom-network-mode-not-public
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCKAGENTCORE_BROWSERCUSTOM_NETWORK_MODE_NOT_PUBLIC
+
+  BedrockAgentCoreBrowserCustomRecordingEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrockagentcore-browsercustom-recording-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCKAGENTCORE_BROWSERCUSTOM_RECORDING_ENABLED
+
+  # ============================================
+  # Bedrock Knowledge Bases - Data Sources for RAG (1 rule)
+  # ============================================
+
+  BedrockDataSourceEncryptionEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: bedrock-data-source-encryption-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: BEDROCK_DATA_SOURCE_ENCRYPTION_ENABLED
 
   # ============================================
   # OpenSearch Serverless - Vector Search for RAG (1 rule)
@@ -156,7 +225,7 @@ Resources:
           SourceIdentifier: OPENSEARCH_UPDATE_CHECK
 
   # ============================================
-  # S3 - Training Data & Model Storage (14 rules)
+  # S3 - Training Data & Model Storage (16 rules)
   # ============================================
 
   S3AccountPublicAccessBlocks:
@@ -271,6 +340,22 @@ Resources:
           Owner: AWS
           SourceIdentifier: S3_LIFECYCLE_POLICY_CHECK
 
+  S3AccessPointPublicAccessBlocks:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: s3-access-point-public-access-blocks
+        Source:
+          Owner: AWS
+          SourceIdentifier: S3_ACCESS_POINT_PUBLIC_ACCESS_BLOCKS
+
+  S3AccessPointInVPCOnly:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: s3-access-point-in-vpc-only
+        Source:
+          Owner: AWS
+          SourceIdentifier: S3_ACCESS_POINT_IN_VPC_ONLY
+
   # ============================================
   # Secrets Manager - API Keys & Credentials (5 rules)
   # ============================================
@@ -316,7 +401,7 @@ Resources:
           SourceIdentifier: SECRETSMANAGER_SECRET_UNUSED
 
   # ============================================
-  # API Gateway - Model Endpoints (10 rules)
+  # API Gateway - Model Endpoints (13 rules)
   # ============================================
 
   APIGWAssociatedWithWAF:
@@ -402,8 +487,32 @@ Resources:
           Owner: AWS
           SourceIdentifier: API_GWV2_AUTHORIZATION_TYPE_CONFIGURED
 
+  APIGatewayDomainNameTLSCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: apigateway-domain-name-tls-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: APIGATEWAY_DOMAIN_NAME_TLS_CHECK
+
+  APIGatewayStageAccessLogsEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: apigateway-stage-access-logs-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: APIGATEWAY_STAGE_ACCESS_LOGS_ENABLED
+
+  APIGatewayV2IntegrationPrivateHTTPSEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: apigatewayv2-integration-private-https-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: APIGATEWAYV2_INTEGRATION_PRIVATE_HTTPS_ENABLED
+
   # ============================================
-  # SNS/SQS - Async Model Invocations (3 rules)
+  # SNS/SQS - Async Model Invocations (6 rules)
   # ============================================
 
   SNSEncryptedKMS:
@@ -430,6 +539,30 @@ Resources:
           Owner: AWS
           SourceIdentifier: SQS_QUEUE_DLQ_CHECK
 
+  SNSTopicNoPublicAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sns-topic-no-public-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: SNS_TOPIC_NO_PUBLIC_ACCESS
+
+  SQSQueueNoPublicAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sqs-queue-no-public-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: SQS_QUEUE_NO_PUBLIC_ACCESS
+
+  SQSQueuePolicyFullAccessCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sqs-queue-policy-full-access-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: SQS_QUEUE_POLICY_FULL_ACCESS_CHECK
+
   # ============================================
   # Step Functions - Agent Orchestration (1 rule)
   # ============================================
@@ -443,7 +576,7 @@ Resources:
           SourceIdentifier: STEP_FUNCTIONS_STATE_MACHINE_LOGGING_ENABLED
 
   # ============================================
-  # Neptune - Vector Database for RAG (9 rules)
+  # Neptune - Vector Database for RAG (10 rules)
   # ============================================
 
   NeptuneClusterBackupRetention:
@@ -518,8 +651,16 @@ Resources:
           Owner: AWS
           SourceIdentifier: NEPTUNE_CLUSTER_SNAPSHOT_PUBLIC_PROHIBITED
 
+  NeptuneClusterSnapshotIAMDatabaseAuthEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: neptune-cluster-snapshot-iam-database-auth-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: NEPTUNE_CLUSTER_SNAPSHOT_IAM_DATABASE_AUTH_ENABLED
+
   # ============================================
-  # RDS - Vector Storage for RAG (20 rules)
+  # RDS - Vector Storage for RAG (35 rules)
   # ============================================
 
   RDSAutomaticMinorVersionUpgrade:
@@ -681,3 +822,123 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: RDS_RESOURCES_PROTECTED_BY_BACKUP_PLAN
+
+  RDSInstanceSubnetIGWCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-instance-subnet-igw-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_INSTANCE_SUBNET_IGW_CHECK
+
+  RDSProxyTLSEncryption:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-proxy-tls-encryption
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_PROXY_TLS_ENCRYPTION
+
+  RDSPostgresInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-postgres-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_POSTGRES_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSMySQLInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-mysql-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_MYSQL_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSMariaDBInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-mariadb-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_MARIADB_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSSQLServerEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-sqlserver-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_SQLSERVER_ENCRYPTED_IN_TRANSIT
+
+  AuroraGlobalDatabaseEncryptionAtRest:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: aurora-global-database-encryption-at-rest
+        Source:
+          Owner: AWS
+          SourceIdentifier: AURORA_GLOBAL_DATABASE_ENCRYPTION_AT_REST
+
+  RDSAuroraMySQLAuditLoggingEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-aurora-mysql-audit-logging-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_AURORA_MYSQL_AUDIT_LOGGING_ENABLED
+
+  RDSAuroraPostgreSQLLogsToCloudWatch:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-aurora-postgresql-logs-to-cloudwatch
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_AURORA_POSTGRESQL_LOGS_TO_CLOUDWATCH
+
+  RDSPostgreSQLLogsToCloudWatch:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-postgresql-logs-to-cloudwatch
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_POSTGRESQL_LOGS_TO_CLOUDWATCH
+
+  MariaDBPublishLogsToCloudWatchLogs:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: mariadb-publish-logs-to-cloudwatch-logs
+        Source:
+          Owner: AWS
+          SourceIdentifier: MARIADB_PUBLISH_LOGS_TO_CLOUDWATCH_LOGS
+
+  RDSSQLServerLogsToCloudWatch:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-sql-server-logs-to-cloudwatch
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_SQL_SERVER_LOGS_TO_CLOUDWATCH
+
+  RDSClusterAutoMinorVersionUpgradeEnable:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-cluster-auto-minor-version-upgrade-enable
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_CLUSTER_AUTO_MINOR_VERSION_UPGRADE_ENABLE
+
+  RDSClusterBackupRetentionCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-cluster-backup-retention-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_CLUSTER_BACKUP_RETENTION_CHECK
+
+  DBInstanceBackupEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: db-instance-backup-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: DB_INSTANCE_BACKUP_ENABLED
