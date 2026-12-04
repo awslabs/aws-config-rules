@@ -5,22 +5,22 @@
 # Description: This conformance pack provides AWS Managed rules for self-hosted AI workloads.
 # Custom Guard DSL rules have been removed.
 #
-# Total Rules: 122
+# Total Rules: 128 
 #
 # Coverage:
 # - AI Services (Fraud Detector, Kendra): 5 rules (tagging & governance)
 # - OpenSearch Domain: 10 rules (search & analytics)
 # - OpenSearch Serverless: 1 rule (vector search for RAG)
-# - EC2: 40 rules (GPU instances, ASG, launch templates)
+# - EC2: 41 rules (GPU instances, ASG, launch templates)
 # - ALB/NLB: 15 rules (inference API endpoints)
 # - API Gateway: 10 rules (model endpoints)
 # - ECR: 5 rules (container images)
 # - Secrets Manager: 5 rules (API keys & credentials)
 # - S3: 14 rules (training data & model storage)
-# - ECS: 8 rules (containerized inference)
-# - EFS: 4 rules (shared training storage)
-# - EKS: 3 rules (Kubernetes ML)
-# - EMR: 2 rules (data preprocessing)
+# - ECS: 10 rules (containerized inference)
+# - EFS: 5 rules (shared training storage)
+# - EKS: 4 rules (Kubernetes ML)
+# - EMR: 3 rules (data preprocessing)
 #
 # IMPORTANT: Rules with Configurable Parameters
 # 1. alb-desync-mode-check
@@ -49,6 +49,26 @@
 #
 # 9. kendra-index-tagged
 #    - requiredKeyTags: "Environment,OwnerTeam,DataClassification"
+#
+# SUGGESTED ADDITIONAL MANAGED RULES (not included; add if they apply to your environment.
+#   AWS Config allows at most 130 rules per conformance pack; this pack uses 128.
+#   Review https://docs.aws.amazon.com/config/latest/developerguide/managed-rules-by-aws-config.html for new rules.)
+# - API GATEWAY: apigateway-domain-name-tls-check, apigateway-stage-access-logs-enabled
+#     apigatewayv2-integration-private-https-enabled
+# - AUTOSCALING: autoscaling-multiple-az
+# - EC2: ec2-client-vpn-connection-log-enabled, ec2-client-vpn-not-authorize-all
+#     ec2-security-group-attached-to-eni-periodic, ec2-transit-gateway-auto-vpc-attach-disabled
+#     ec2-vpn-connection-ike-version-check, ec2-vpn-connection-logging-enabled, restricted-common-ports
+#     restricted-ssh, vpc-sg-open-only-to-authorized-ports, vpc-sg-port-restriction-check
+# - ECS: ecs-awsvpc-networking-enabled, ecs-task-definition-efs-encryption-enabled
+#     ecs-task-definition-log-configuration
+# - EFS: efs-automatic-backups-enabled
+# - ELB: alb-internal-scheme-check, elbv2-targetgroup-healthcheck-protocol-encrypted
+#     elbv2-targetgroup-protocol-encrypted, nlb-internal-scheme-check
+# - EMR: emr-security-configuration-encryption-rest, emr-security-configuration-encryption-transit
+# - S3: s3-access-point-in-vpc-only, s3-access-point-public-access-blocks
+# - CloudTrail and other account-wide logging rules belong in the Supporting Infrastructure pack.
+# - Tagging, description, and backup or resilience rules for these services are also available.
 ##################################################################################
 
 Parameters:
@@ -226,7 +246,7 @@ Resources:
           SourceIdentifier: OPENSEARCHSERVERLESS_COLLECTION_STANDBYREPLICAS_ENABLED
 
   # ============================================
-  # EC2 - Self-Hosted AI Compute (40 rules)
+  # EC2 - Self-Hosted AI Compute (41 rules)
   # ============================================
 
   EC2IMDSv2Check:
@@ -557,6 +577,14 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: EC2_INSTANCE_LAUNCHED_WITH_ALLOWED_AMI
+
+  EBSSnapshotBlockPublicAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ebs-snapshot-block-public-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: EBS_SNAPSHOT_BLOCK_PUBLIC_ACCESS
 
   # ============================================
   # ALB/NLB - Inference API Endpoints (15 rules)
@@ -980,7 +1008,7 @@ Resources:
           SourceIdentifier: S3_LIFECYCLE_POLICY_CHECK
 
   # ============================================
-  # ECS - Containerized Inference (8 rules)
+  # ECS - Containerized Inference (10 rules)
   # ============================================
 
   ECSContainerInsightsEnabled:
@@ -1050,8 +1078,24 @@ Resources:
           Owner: AWS
           SourceIdentifier: ECS_TASK_DEFINITION_USER_FOR_HOST_MODE_CHECK
 
+  ECSTaskDefinitionNetworkModeNotHost:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-network-mode-not-host
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_NETWORK_MODE_NOT_HOST
+
+  ECSTaskDefinitionWindowsUserNonAdmin:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-windows-user-non-admin
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_WINDOWS_USER_NON_ADMIN
+
   # ============================================
-  # EFS - Shared Training Storage (4 rules)
+  # EFS - Shared Training Storage (5 rules)
   # ============================================
 
   EFSEncryptedCheck:
@@ -1086,8 +1130,16 @@ Resources:
           Owner: AWS
           SourceIdentifier: EFS_ACCESS_POINT_ENFORCE_USER_IDENTITY
 
+  EFSMountTargetPublicAccessible:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: efs-mount-target-public-accessible
+        Source:
+          Owner: AWS
+          SourceIdentifier: EFS_MOUNT_TARGET_PUBLIC_ACCESSIBLE
+
   # ============================================
-  # EKS - Kubernetes ML (3 rules)
+  # EKS - Kubernetes ML (4 rules)
   # ============================================
 
   EKSClusterSupportedVersion:
@@ -1117,8 +1169,16 @@ Resources:
           Owner: AWS
           SourceIdentifier: EKS_SECRETS_ENCRYPTED
 
+  EKSClusterLoggingEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: eks-cluster-logging-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: EKS_CLUSTER_LOGGING_ENABLED
+
   # ============================================
-  # EMR - Data Preprocessing (2 rules)
+  # EMR - Data Preprocessing (3 rules)
   # ============================================
 
   EMRKerberosEnabled:
@@ -1136,3 +1196,11 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: EMR_MASTER_NO_PUBLIC_IP
+
+  EMRBlockPublicAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: emr-block-public-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: EMR_BLOCK_PUBLIC_ACCESS
