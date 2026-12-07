@@ -4,15 +4,15 @@
 # Description: This conformance pack provides AWS Managed rules for AI workload
 # supporting infrastructure security. 
 #
-# Total Rules: 72 
+# Total Rules: 84 
 #
 # Coverage:
 # - CloudWatch: 5 rules (monitoring & logging)
-# - IAM: 6 rules (access control)
+# - IAM: 9 rules (access control)
 # - KMS: 1 rule (encryption keys)
-# - VPC: 4 rules (network isolation)
-# - CloudTrail: 9 rules (audit logging & data events)
-# - Lambda: 4 rules (event-driven compute)
+# - VPC: 8 rules (network isolation)
+# - CloudTrail: 12 rules (audit logging & data events)
+# - Lambda: 6 rules (event-driven compute)
 # - WAFv2: 8 rules (API protection)
 # - Cognito: 8 rules (user authentication)
 # - Network Firewall: 8 rules (network security)
@@ -39,6 +39,11 @@
 #
 # 5. lambda-function-application-log-level-check
 #    - logLevel: "INFO"
+#
+# SUGGESTED ADDITIONAL MANAGED RULES (not included; add if they apply to your environment.
+#   AWS Config allows at most 130 rules per conformance pack; this pack uses 84.
+#   Review https://docs.aws.amazon.com/config/latest/developerguide/managed-rules-by-aws-config.html for new rules.)
+# - Tagging, description, and backup or resilience rules for these services are also available.
 ##################################################################################
 
 Parameters:
@@ -118,7 +123,7 @@ Resources:
           SourceIdentifier: CLOUDWATCH_METRIC_STREAM_TAGGED
 
   # ============================================
-  # IAM - Access Control (6 rules)
+  # IAM - Access Control (9 rules)
   # ============================================
 
   IAMPasswordPolicy:
@@ -169,6 +174,30 @@ Resources:
           Owner: AWS
           SourceIdentifier: IAM_USER_NO_POLICIES_CHECK
 
+  IAMPolicyNoStatementsWithFullAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: iam-policy-no-statements-with-full-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: IAM_POLICY_NO_STATEMENTS_WITH_FULL_ACCESS
+
+  IAMNoInlinePolicyCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: iam-no-inline-policy-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: IAM_NO_INLINE_POLICY_CHECK
+
+  IAMServerCertificateExpirationCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: iam-server-certificate-expiration-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: IAM_SERVER_CERTIFICATE_EXPIRATION_CHECK
+
   # ============================================
   # KMS - Encryption Keys (1 rule)
   # ============================================
@@ -182,7 +211,7 @@ Resources:
           SourceIdentifier: CMK_BACKING_KEY_ROTATION_ENABLED
 
   # ============================================
-  # VPC - Network Isolation (4 rules)
+  # VPC - Network Isolation (8 rules)
   # ============================================
 
   VPCDefaultSecurityGroupClosed:
@@ -217,8 +246,40 @@ Resources:
           Owner: AWS
           SourceIdentifier: VPC_SG_OPEN_ONLY_TO_AUTHORIZED_PORTS
 
+  NACLNoUnrestrictedSSHRDP:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: nacl-no-unrestricted-ssh-rdp
+        Source:
+          Owner: AWS
+          SourceIdentifier: NACL_NO_UNRESTRICTED_SSH_RDP
+
+  SubnetAutoAssignPublicIPDisabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: subnet-auto-assign-public-ip-disabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: SUBNET_AUTO_ASSIGN_PUBLIC_IP_DISABLED
+
+  InternetGatewayAuthorizedVPCOnly:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: internet-gateway-authorized-vpc-only
+        Source:
+          Owner: AWS
+          SourceIdentifier: INTERNET_GATEWAY_AUTHORIZED_VPC_ONLY
+
+  VPCPeeringDNSResolutionCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: vpc-peering-dns-resolution-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: VPC_PEERING_DNS_RESOLUTION_CHECK
+
   # ============================================
-  # CloudTrail - Audit Logging (3 rules)
+  # CloudTrail - Audit Logging (6 rules)
   # ============================================
 
   CloudTrailEnabled:
@@ -245,8 +306,32 @@ Resources:
           Owner: AWS
           SourceIdentifier: CLOUDTRAIL_EVENT_DATA_STORE_MULTI_REGION
 
+  CloudTrailEncryptionEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: cloud-trail-encryption-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: CLOUD_TRAIL_ENCRYPTION_ENABLED
+
+  CloudTrailCloudWatchLogsEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: cloud-trail-cloud-watch-logs-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: CLOUD_TRAIL_CLOUD_WATCH_LOGS_ENABLED
+
+  EventDataStoreCMKEncryptionEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: event-data-store-cmk-encryption-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: EVENT_DATA_STORE_CMK_ENCRYPTION_ENABLED
+
   # ============================================
-  # Lambda - Event-Driven Compute (4 rules)
+  # Lambda - Event-Driven Compute (6 rules)
   # ============================================
 
   LambdaInsideVPC:
@@ -286,6 +371,22 @@ Resources:
         InputParameters:
           logLevel:
             Ref: LambdaSystemLogLevel
+
+  LambdaFunctionPublicAccessProhibited:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: lambda-function-public-access-prohibited
+        Source:
+          Owner: AWS
+          SourceIdentifier: LAMBDA_FUNCTION_PUBLIC_ACCESS_PROHIBITED
+
+  LambdaFunctionXRayEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: lambda-function-xray-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: LAMBDA_FUNCTION_XRAY_ENABLED
 
   # ============================================
   # WAFv2 - API Protection (8 rules)

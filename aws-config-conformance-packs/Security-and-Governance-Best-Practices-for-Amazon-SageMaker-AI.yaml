@@ -5,18 +5,24 @@
 # Description: This conformance pack provides AWS Managed rules for SageMaker AI workloads and supporting infrastructure
 # 
 #
-# Total Rules: 91 
+# Total Rules: 126 
 #
 # Coverage:
-# - SageMaker: 20 rules (notebooks, models, endpoints, feature store, domains)
-# - S3: 14 rules (training data & model storage)
-# - ECS: 8 rules (containerized inference)
-# - EFS: 4 rules (shared training storage)
-# - EKS: 3 rules (Kubernetes ML)
-# - EMR: 2 rules (data preprocessing)
+# - SageMaker: 22 rules (notebooks, models, endpoints, feature store, domains)
+# - SageMaker Model Monitor & Clarify: 10 rules (data quality, model quality, bias and explainability
+#   jobs and monitoring schedules: network isolation and encryption in transit)
+# - SageMaker Inference Experiments: 3 rules (data and instance storage KMS encryption, tagging)
+#
+# REGION NOTE: sagemaker-monitoring-schedule-traffic-encryption is not available in every Region
+#   (for example, US West (Oregon)). Remove it before deploying in a Region where it isn't supported.
+# - S3: 16 rules (training data & model storage)
+# - ECS: 13 rules (containerized inference)
+# - EFS: 6 rules (shared training storage)
+# - EKS: 4 rules (Kubernetes ML)
+# - EMR: 5 rules (data preprocessing)
 # - Glue/Athena: 11 rules (data processing & ML transforms)
 # - DynamoDB: 9 rules (feature store)
-# - RDS: 20 rules (feature store metadata)
+# - RDS: 27 rules (feature store metadata)
 #
 # IMPORTANT: Rules with Configurable Parameters
 # 1. sagemaker-notebook-instance-platform-version
@@ -30,6 +36,16 @@
 #
 # 4. glue-spark-job-supported-version
 #    - minimumSupportedGlueVersion: "3.0"
+#
+# SUGGESTED ADDITIONAL MANAGED RULES (not included; add if they apply to your environment.
+#   AWS Config allows at most 130 rules per conformance pack; this pack uses 126.
+#   Review https://docs.aws.amazon.com/config/latest/developerguide/managed-rules-by-aws-config.html for new rules.)
+# - RDS: db-instance-backup-enabled, mariadb-publish-logs-to-cloudwatch-logs
+#     rds-aurora-mysql-audit-logging-enabled, rds-aurora-postgresql-logs-to-cloudwatch
+#     rds-cluster-auto-minor-version-upgrade-enable, rds-cluster-backup-retention-check
+#     rds-postgresql-logs-to-cloudwatch, rds-sql-server-logs-to-cloudwatch
+# - CloudTrail and other account-wide logging rules belong in the Supporting Infrastructure pack.
+# - Tagging, description, and backup or resilience rules for these services are also available.
 ##################################################################################
 
 Parameters:
@@ -49,7 +65,7 @@ Parameters:
 Resources:
 
   # ============================================
-  # SageMaker - Notebooks, Models & Endpoints (20 rules)
+  # SageMaker - Notebooks, Models & Endpoints (22 rules)
   # ============================================
 
   SageMakerNotebookNoDirectInternet:
@@ -215,8 +231,136 @@ Resources:
           Owner: AWS
           SourceIdentifier: SAGEMAKER_APP_IMAGE_CONFIG_TAGGED
 
+  SageMakerEndpointConfigKmsKeyRequired:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-endpoint-config-kms-key-required
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_ENDPOINT_CONFIG_KMS_KEY_REQUIRED
+
+  SageMakerNotebookStorageVolumeKmsEncrypted:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-notebook-instance-storage-vol-kms-encrypted
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_NOTEBOOK_INSTANCE_STORAGE_VOL_KMS_ENCRYPTED
+
   # ============================================
-  # S3 - Training Data & Model Storage (14 rules)
+  # SageMaker - Model Monitor & Clarify Jobs (10 rules)
+  # ============================================
+
+  SageMakerDataQualityJobEncryptInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-data-quality-job-encrypt-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_DATA_QUALITY_JOB_ENCRYPT_IN_TRANSIT
+
+  SageMakerDataQualityJobIsolation:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-data-quality-job-isolation
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_DATA_QUALITY_JOB_ISOLATION
+
+  SageMakerModelQualityJobEncryptInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-quality-job-encrypt-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_QUALITY_JOB_ENCRYPT_IN_TRANSIT
+
+  SageMakerModelQualityJobDefinitionIsolation:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-quality-job-definition-isolation
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_QUALITY_JOB_DEFINITION_ISOLATION
+
+  SageMakerModelBiasJobEncryptInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-bias-job-encrypt-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_BIAS_JOB_ENCRYPT_IN_TRANSIT
+
+  SageMakerModelBiasJobIsolation:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-bias-job-isolation
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_BIAS_JOB_ISOLATION
+
+  SageMakerModelExplainabilityJobEncryptInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-explainability-job-encrypt-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_EXPLAINABILITY_JOB_ENCRYPT_IN_TRANSIT
+
+  SageMakerModelExplainabilityJobNetworkIsolation:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-model-explainability-job-network-isolation
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MODEL_EXPLAINABILITY_JOB_NETWORK_ISOLATION
+
+  SageMakerMonitoringScheduleIsolation:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-monitoring-schedule-isolation
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MONITORING_SCHEDULE_ISOLATION
+
+  SageMakerMonitoringScheduleTrafficEncryption:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-monitoring-schedule-traffic-encryption
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_MONITORING_SCHEDULE_TRAFFIC_ENCRYPTION
+
+  # ============================================
+  # SageMaker - Inference Experiments (3 rules)
+  # ============================================
+
+  SageMakerInferenceExperimentDataStorageKmsEncrypted:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-inf-experiment-data-storage-kms-encrypted
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_INF_EXPERIMENT_DATA_STORAGE_KMS_ENCRYPTED
+
+  SageMakerInferenceExperimentInstanceStorageKmsEncrypted:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-inf-experiment-instance-storage-kms-encrypted
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_INF_EXPERIMENT_INSTANCE_STORAGE_KMS_ENCRYPTED
+
+  SageMakerInferenceExperimentTagged:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: sagemaker-inferenceexperiment-tagged
+        Source:
+          Owner: AWS
+          SourceIdentifier: SAGEMAKER_INFERENCEEXPERIMENT_TAGGED
+
+  # ============================================
+  # S3 - Training Data & Model Storage (16 rules)
   # ============================================
 
   S3AccountPublicAccessBlocks:
@@ -331,8 +475,24 @@ Resources:
           Owner: AWS
           SourceIdentifier: CLOUDTRAIL_S3_DATAEVENTS_ENABLED
 
+  S3AccessPointPublicAccessBlocks:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: s3-access-point-public-access-blocks
+        Source:
+          Owner: AWS
+          SourceIdentifier: S3_ACCESS_POINT_PUBLIC_ACCESS_BLOCKS
+
+  S3AccessPointInVPCOnly:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: s3-access-point-in-vpc-only
+        Source:
+          Owner: AWS
+          SourceIdentifier: S3_ACCESS_POINT_IN_VPC_ONLY
+
   # ============================================
-  # ECS - Containerized Inference (8 rules)
+  # ECS - Containerized Inference (13 rules)
   # ============================================
 
   ECSContainerInsights:
@@ -402,8 +562,48 @@ Resources:
           Owner: AWS
           SourceIdentifier: ECS_TASK_DEFINITION_USER_FOR_HOST_MODE_CHECK
 
+  ECSTaskDefinitionNetworkModeNotHost:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-network-mode-not-host
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_NETWORK_MODE_NOT_HOST
+
+  ECSTaskDefinitionWindowsUserNonAdmin:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-windows-user-non-admin
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_WINDOWS_USER_NON_ADMIN
+
+  ECSTaskDefinitionEFSEncryptionEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-efs-encryption-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_EFS_ENCRYPTION_ENABLED
+
+  ECSTaskDefinitionLogConfiguration:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-task-definition-log-configuration
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_TASK_DEFINITION_LOG_CONFIGURATION
+
+  ECSAwsvpcNetworkingEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: ecs-awsvpc-networking-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: ECS_AWSVPC_NETWORKING_ENABLED
+
   # ============================================
-  # EFS - Shared Training Storage (4 rules)
+  # EFS - Shared Training Storage (6 rules)
   # ============================================
 
   EFSAccessPointRootDir:
@@ -438,8 +638,24 @@ Resources:
           Owner: AWS
           SourceIdentifier: EFS_IN_BACKUP_PLAN
 
+  EFSMountTargetPublicAccessible:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: efs-mount-target-public-accessible
+        Source:
+          Owner: AWS
+          SourceIdentifier: EFS_MOUNT_TARGET_PUBLIC_ACCESSIBLE
+
+  EFSAutomaticBackupsEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: efs-automatic-backups-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: EFS_AUTOMATIC_BACKUPS_ENABLED
+
   # ============================================
-  # EKS - Kubernetes ML (3 rules)
+  # EKS - Kubernetes ML (4 rules)
   # ============================================
 
   EKSClusterSupportedVersion:
@@ -469,8 +685,16 @@ Resources:
           Owner: AWS
           SourceIdentifier: EKS_SECRETS_ENCRYPTED
 
+  EKSClusterLoggingEnabled:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: eks-cluster-logging-enabled
+        Source:
+          Owner: AWS
+          SourceIdentifier: EKS_CLUSTER_LOGGING_ENABLED
+
   # ============================================
-  # EMR - Data Preprocessing (2 rules)
+  # EMR - Data Preprocessing (5 rules)
   # ============================================
 
   EMRKerberosEnabled:
@@ -488,6 +712,30 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: EMR_MASTER_NO_PUBLIC_IP
+
+  EMRBlockPublicAccess:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: emr-block-public-access
+        Source:
+          Owner: AWS
+          SourceIdentifier: EMR_BLOCK_PUBLIC_ACCESS
+
+  EMRSecurityConfigurationEncryptionRest:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: emr-security-configuration-encryption-rest
+        Source:
+          Owner: AWS
+          SourceIdentifier: EMR_SECURITY_CONFIGURATION_ENCRYPTION_REST
+
+  EMRSecurityConfigurationEncryptionTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: emr-security-configuration-encryption-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: EMR_SECURITY_CONFIGURATION_ENCRYPTION_TRANSIT
 
   # ============================================
   # Glue/Athena - Data Processing & ML Transforms (11 rules)
@@ -661,7 +909,7 @@ Resources:
           SourceIdentifier: DYNAMODB_TABLE_DELETION_PROTECTION_ENABLED
 
   # ============================================
-  # RDS - Feature Store Metadata (20 rules)
+  # RDS - Feature Store Metadata (27 rules)
   # ============================================
 
   RDSAutomaticMinorVersionUpgrade:
@@ -823,3 +1071,59 @@ Resources:
         Source:
           Owner: AWS
           SourceIdentifier: RDS_RESOURCES_PROTECTED_BY_BACKUP_PLAN
+
+  RDSInstanceSubnetIGWCheck:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-instance-subnet-igw-check
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_INSTANCE_SUBNET_IGW_CHECK
+
+  RDSProxyTLSEncryption:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-proxy-tls-encryption
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_PROXY_TLS_ENCRYPTION
+
+  AuroraGlobalDatabaseEncryptionAtRest:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: aurora-global-database-encryption-at-rest
+        Source:
+          Owner: AWS
+          SourceIdentifier: AURORA_GLOBAL_DATABASE_ENCRYPTION_AT_REST
+
+  RDSPostgresInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-postgres-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_POSTGRES_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSMySQLInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-mysql-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_MYSQL_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSMariaDBInstanceEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-mariadb-instance-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_MARIADB_INSTANCE_ENCRYPTED_IN_TRANSIT
+
+  RDSSQLServerEncryptedInTransit:
+      Type: AWS::Config::ConfigRule
+      Properties:
+        ConfigRuleName: rds-sqlserver-encrypted-in-transit
+        Source:
+          Owner: AWS
+          SourceIdentifier: RDS_SQLSERVER_ENCRYPTED_IN_TRANSIT
